@@ -10,7 +10,15 @@
         <testsuite name="unit">
             <directory>tests/Unit</directory>
         </testsuite>
+        <testsuite name="api">
+            <directory>tests/Api</directory>
+        </testsuite>
     </testsuites>
+    <php>
+        <!-- API tests reset their database before every test, so they always use a
+             separate test database and can never wipe the real one. -->
+        <env name="DB_NAME" value="wiremit_test" force="true"/>
+    </php>
     <source>
         <include>
             <directory>src</directory>
