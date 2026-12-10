@@ -1,2 +1,3 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Store text files with LF line endings so they behave the same on
+# Windows, inside Docker (Linux) and on the CI server.
+* text=auto eol=lf

@@ -1,0 +1,15 @@
+# Composer dependencies (recreated with `composer install`)
+/vendor/
+
+# Local environment settings. Real values never go into git.
+.env
+
+# PHPUnit cache
+/.phpunit.cache/
+.phpunit.result.cache
+
+# Editor and OS files
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
