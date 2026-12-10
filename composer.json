@@ -1,0 +1,28 @@
+{
+    "name": "tafadzwanashe/wiremit-transfers-service",
+    "description": "Wiremit Graduate Trainee practical: USD transfers service",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.3"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Wiremit\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Wiremit\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit --testdox"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
