@@ -1,0 +1,6 @@
+# Files Docker never copies into an image
+.git
+.github
+vendor
+.env
+.phpunit.cache
