@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiremit Transfers</title>
+<style>
+  :root { --ink: #1f2933; --muted: #616e7c; --line: #e4e7eb; --brand: #0b5cad; --ok: #1f7a4d; --bad: #b42318; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #f5f7fa; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; background: #fff; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 18px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  main { max-width: 960px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+  form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  input, select { padding: 8px 10px; border: 1px solid #cbd2d9; border-radius: 6px; font: inherit; width: 140px; }
+  button { padding: 9px 16px; border: 0; border-radius: 6px; background: var(--brand); color: #fff; font: inherit; cursor: pointer; }
+  button.secondary { background: #fff; color: var(--bad); border: 1px solid var(--bad); padding: 4px 10px; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+  .message { margin: 14px 0 0; padding: 10px 12px; border-radius: 6px; display: none; }
+  .message.ok { display: block; background: #e8f5ee; color: var(--ok); }
+  .message.error { display: block; background: #fdecea; color: var(--bad); }
+  .pill { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #eef2f6; color: var(--muted); }
+  .pill.ok { background: #e8f5ee; color: var(--ok); }
+  .pill.bad { background: #fdecea; color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  td.money { font-variant-numeric: tabular-nums; }
+  .status { font-size: 12px; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wiremit Transfers</h1>
+  <span id="health" class="pill">Checking API…</span>
+</header>
+
+<main>
+  <section>
+    <h2>Send money</h2>
+    <form id="send-form">
+      <label>Customer ID <input name="customerId" type="number" min="1" value="1" required></label>
+      <label>Recipient ID <input name="recipientId" type="number" min="1" value="2" required></label>
+      <label>Amount (USD) <input name="amount" type="text" inputmode="decimal" placeholder="10.00 to 1000.00" required></label>
+      <button type="submit">Send</button>
+    </form>
+    <p class="hint">Fee: 3% of the amount, minimum USD 2.00. Sample data: customer 1 has recipients 1 and 2,
+      customer 2 has 3, customer 3 has 4, customer 4 has 5.</p>
+    <p id="send-message" class="message"></p>
+  </section>
+
+  <section>
+    <h2>Customer transfers</h2>
+    <form id="list-form">
+      <label>Customer ID <input name="customerId" type="number" min="1" value="1" required></label>
+      <label>Status
+        <select name="status">
+          <option value="">All</option>
+          <option>PENDING</option><option>PAID</option><option>FAILED</option><option>CANCELLED</option>
+        </select>
+      </label>
+      <button type="submit">Show</button>
+    </form>
+    <p id="list-message" class="message"></p>
+    <table id="transfers" hidden>
+      <thead><tr><th>ID</th><th>Recipient</th><th>Amount</th><th>Fee</th><th>Total</th><th>Status</th><th>Created</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+// Calls the API and returns { ok, status, body }.
+async function api(method, path, body, headers = {}) {
+  const options = { method, headers: { ...headers } };
+  if (body !== undefined) {
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  return { ok: response.ok, status: response.status, body: await response.json() };
+}
+
+function showMessage(element, text, isError) {
+  element.textContent = text;
+  element.className = 'message ' + (isError ? 'error' : 'ok');
+}
+
+// Turns an API error into one readable line, including per-field problems.
+function errorText(body) {
+  const details = body.details ? ' ' + Object.values(body.details).join(' ') : '';
+  return body.error + details;
+}
+
+// A new key per transfer: if the same submit reaches the API twice
+// (double click, retry), the customer is still only charged once.
+function newIdempotencyKey() {
+  return window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2);
+}
+let idempotencyKey = newIdempotencyKey();
+
+async function checkHealth() {
+  const pill = document.getElementById('health');
+  try {
+    const { ok } = await api('GET', '/health');
+    pill.textContent = ok ? 'API online' : 'Database unreachable';
+    pill.className = 'pill ' + (ok ? 'ok' : 'bad');
+  } catch {
+    pill.textContent = 'API offline';
+    pill.className = 'pill bad';
+  }
+}
+
+document.getElementById('send-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const button = form.querySelector('button');
+  const message = document.getElementById('send-message');
+  const body = {
+    customerId: Number(form.customerId.value),
+    recipientId: Number(form.recipientId.value),
+    amount: form.amount.value.trim(), // sent as text so the exact digits reach the API
+  };
+
+  button.disabled = true;
+  try {
+    const result = await api('POST', '/transfers', body, { 'Idempotency-Key': idempotencyKey });
+    if (!result.ok) {
+      showMessage(message, errorText(result.body), true);
+      return;
+    }
+    const t = result.body;
+    showMessage(message, `Transfer #${t.id} is ${t.status}: USD ${t.amount} + fee ${t.fee} = total ${t.total}.`, false);
+    idempotencyKey = newIdempotencyKey();
+    form.amount.value = '';
+    document.getElementById('list-form').customerId.value = t.customerId;
+    loadTransfers();
+  } catch {
+    showMessage(message, 'Could not reach the API.', true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function loadTransfers() {
+  const form = document.getElementById('list-form');
+  const message = document.getElementById('list-message');
+  const table = document.getElementById('transfers');
+  const query = form.status.value ? '?status=' + encodeURIComponent(form.status.value) : '';
+
+  const result = await api('GET', `/customers/${encodeURIComponent(form.customerId.value)}/transfers${query}`);
+  if (!result.ok) {
+    table.hidden = true;
+    showMessage(message, errorText(result.body), true);
+    return;
+  }
+
+  message.className = 'message';
+  const rows = table.querySelector('tbody');
+  rows.replaceChildren();
+  for (const t of result.body.transfers) {
+    // textContent (never innerHTML) so data from the API can never run as code.
+    const row = rows.insertRow();
+    const cells = [t.id, t.recipientId, t.amount, t.fee, t.total, t.status, new Date(t.createdAt).toLocaleString()];
+    cells.forEach((value, i) => {
+      const cell = row.insertCell();
+      cell.textContent = value;
+      if (i >= 2 && i <= 4) cell.className = 'money';
+      if (i === 5) cell.className = 'status';
+    });
+    const actionCell = row.insertCell();
+    if (t.status === 'PENDING') {
+      const cancel = document.createElement('button');
+      cancel.className = 'secondary';
+      cancel.textContent = 'Cancel';
+      cancel.addEventListener('click', () => cancelTransfer(t.id));
+      actionCell.append(cancel);
+    }
+  }
+  table.hidden = false;
+  if (result.body.count === 0) showMessage(message, 'No transfers found.', false);
+}
+
+async function cancelTransfer(id) {
+  const result = await api('PATCH', `/transfers/${id}/cancel`);
+  const message = document.getElementById('list-message');
+  if (!result.ok) {
+    showMessage(message, errorText(result.body), true);
+    return;
+  }
+  await loadTransfers();
+  showMessage(message, `Transfer #${id} was cancelled.`, false);
+}
+
+document.getElementById('list-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  loadTransfers();
+});
+
+checkHealth();
+loadTransfers();
+</script>
+</body>
+</html>

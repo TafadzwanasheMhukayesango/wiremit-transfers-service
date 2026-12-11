@@ -13,7 +13,7 @@ use Slim\Factory\AppFactory;
 use Throwable;
 
 /**
- * Builds the HTTP API: middleware, error handling and the five endpoints.
+ * Builds the HTTP API: middleware, error handling, the five endpoints and the web page.
  * Used by public/index.php and by the tests.
  */
 final class App
@@ -49,6 +49,13 @@ final class App
             return $handler->handle($request)
                 ->withHeader('X-Content-Type-Options', 'nosniff') // browsers must not guess content types
                 ->withHeader('Cache-Control', 'no-store');        // financial data is never cached
+        });
+
+        // Simple web page for trying the API in a browser
+        $app->get('/', function (Request $request, Response $response): Response {
+            $response->getBody()->write(file_get_contents(__DIR__ . '/../public/index.html'));
+
+            return $response->withHeader('Content-Type', 'text/html; charset=utf-8');
         });
 
         $app->get('/health', function (Request $request, Response $response) use ($database): Response {
