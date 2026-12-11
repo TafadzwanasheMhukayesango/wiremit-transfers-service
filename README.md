@@ -8,8 +8,19 @@ Customers send money in USD to recipients they have saved. Wiremit charges a fee
 
 **Stack:** PHP 8.3, Slim 4, PostgreSQL 16, PHPUnit, Docker, GitHub Actions
 
-**Focus areas:** Backend and Data. I also added a simple web page for trying the API in a browser. DevOps is the area I have used least, so Task 4 is intentionally simple: a working Dockerfile, docker compose and CI, which I used as a chance to learn.
+**Status:** every task in the brief is finished. Nothing was left out.
 
+## Where I chose to focus, and why
+
+I work as a full stack developer, building and maintaining websites and business systems for clients, so I was comfortable working on every part of this brief. Ranked from my strongest area to the one I have used least:
+
+1. **Backend (most of my time).** Building PHP backends is the core of my day to day work, so this is where I spent most of my time: strict validation with clear error messages, correct status codes, protection against charging a customer twice when a request is retried, safe handling of simultaneous requests, and 34 API tests that run against a real database.
+
+2. **Web.** Most of the systems I build have a web front end, so I added a page that uses the API to send, view and cancel transfers. I kept it deliberately simple and put the time into the API behind it, because a page is only as reliable as the service it calls.
+
+3. **Data.** I design the databases for the systems I build. In a payments system the data must stay correct even if the code has a bug, so the schema enforces the business rules itself (amount range, minimum fee, `total = amount + fee`, allowed statuses, and the recipient belonging to the customer). The queries handle edge cases such as month boundaries in Harare time and customers with no transfers.
+
+4. **DevOps (the area I have used least).** I usually deploy to shared hosting, so containers and CI pipelines are where I have the least experience. Docker, docker compose and CI all work here, but I kept them simple and made sure I understand every line. This is the area I most want to grow in as this is new to me , but i am a fast learner so i was able to make it work. I would welcome the chance to learn it properly within the team.
 ## Where to find each task
 
 | Task | What | Where |
