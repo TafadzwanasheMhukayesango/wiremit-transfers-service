@@ -1,0 +1,58 @@
+name: CI
+
+# Runs on every push and pull request
+on: [push, pull_request]
+
+jobs:
+  tests:
+    name: Unit and API tests
+    runs-on: ubuntu-latest
+
+    # A real PostgreSQL database for the API tests
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: wiremit_test
+          POSTGRES_USER: wiremit
+          POSTGRES_PASSWORD: ci_only_password # throwaway database that only exists during this run
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USER: wiremit
+      DB_PASSWORD: ci_only_password
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Set up PHP 8.3 with the PostgreSQL driver
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+
+      - name: Run tests
+        run: composer test
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Build the API image
+        run: docker build --tag wiremit-transfers-service .
