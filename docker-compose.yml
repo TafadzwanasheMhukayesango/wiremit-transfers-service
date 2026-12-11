@@ -1,0 +1,62 @@
+# Starts the database and the API together:  docker compose up --build
+# Settings come from .env (copy .env.example to .env first).
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-wiremit}
+      POSTGRES_USER: ${DB_USER:-wiremit}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env and set DB_PASSWORD}
+    volumes:
+      # These run once, on the first start: create the tables, load the sample data
+      # and create the empty test database.
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./db/create-test-db.sql:/docker-entrypoint-initdb.d/03-create-test-db.sql:ro
+      # Makes queries.sql available inside the container
+      - ./db:/db:ro
+      # Keeps the data between restarts
+      - db-data:/var/lib/postgresql/data
+    # No "ports" on purpose: the database is only reachable by the API inside
+    # Docker's private network, never from outside.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    environment: &db-settings
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-wiremit}
+      DB_USER: ${DB_USER:-wiremit}
+      DB_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "${API_PORT:-8080}:80"
+    depends_on:
+      db:
+        condition: service_healthy # wait until PostgreSQL accepts connections
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # Runs the full test suite against the database container:
+  #   docker compose run --rm tests
+  # (The "test" profile stops it from starting with "docker compose up".)
+  tests:
+    build:
+      context: .
+      target: test
+    profiles: ["test"]
+    environment: *db-settings
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
